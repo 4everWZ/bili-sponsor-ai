@@ -5,3 +5,5 @@ __pycache__/
 public/vendor/
 .DS_Store
 _site/
+data/
+artifacts/

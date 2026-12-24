@@ -37,7 +37,7 @@ VideoContext + current authorized subtitle tracks / local subtitle JSON
 
 ## Evidence
 
-- [Anonymous metadata P0](docs/anonymous-p0.json): five convenience public examples. Standard WBI player requests returned HTTP 200 / code 0; four reported that subtitle login was required and no tracks; one had no tracks and no login flag. This is not a random coverage sample, does not show that videos lack subtitles, and is not an estimate of subtitle prevalence.
+- [Anonymous metadata P0](docs/anonymous-p0.json): five convenience public examples. Standard WBI player requests returned HTTP 200 / code 0; four reported that subtitle login was required and no tracks; one had no tracks and no login flag. Four additional samples from the direct prior label dataset had current matching CIDs and all explicitly required login with zero anonymous subtitle tracks. These access checks are not an estimate of subtitle prevalence.
 - [Synthetic check](docs/synthetic-eval.json): 420 training examples across 42 hand-authored template families; 12 independent hand-authored checks, 11 classification matches. No real video transcripts or real-video precision claim.
 - [Browser benchmark method](scripts/benchmark_browser.py): three fresh browser contexts, identical 10-minute/240-cue synthetic workload, per-window timing, cold initialization, worker round-trip, actual rendered controls, long tasks and cache/cancel checks. The browser page provides the same interactive performance table.
 - [Integration boundary](docs/upstream-integration.md): current upstream code routes and actual status.
@@ -61,7 +61,7 @@ If Chromium is already installed, set `CHROME_BIN` to its executable path. The s
 
 ## Next step
 
-Validate segment precision, boundary error and false-skip duration on independently labeled videos split by BVID. Then compare an appropriately licensed Chinese encoder against the current learned and rule baselines; decide whether to enable host auto-skip only after calibrated real-video evaluation. The original host's existing playback and submission paths remain unchanged. ASR is deferred.
+[Real-data training](docs/real-data.md) now provides a labels-only joiner for the established BSB model dataset, a local corpus builder, CPU training entry point and full-video evaluator. Its six-video synthetic pipeline smoke passed. Actual paired Bilibili subtitle text remains the blocker; use authorized caption exports and preserve the prior split for matched comparisons. Validate segment precision, boundary error and false-skip duration on independently labeled videos split by BVID. Then compare an appropriately licensed Chinese encoder against the current learned and rule baselines; decide whether to enable host auto-skip only after calibrated real-video evaluation. The original host's existing playback and submission paths remain unchanged. ASR is deferred.
 
 ## License
 

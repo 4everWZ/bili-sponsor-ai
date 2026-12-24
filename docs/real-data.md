@@ -1,0 +1,75 @@
+# Real-data training pilot
+
+## Data access evidence
+
+The repository's five public Bilibili metadata probes completed with valid WBI signatures. Four returned `need_login_subtitle:true` with no subtitle tracks; one returned an empty track list without the login flag. This convenience sample identifies a practical login/access bottleneck; it is not population coverage. A publicly visible upload, a title saying “中文字幕”, and a machine-readable authorized subtitle track are different inputs.
+
+- Current [BilibiliSponsorBlock/plugin](https://github.com/BilibiliSponsorBlock/plugin) provides a community-maintained player and uses an independently maintained [server directory](https://github.com/BilibiliSponsorBlock/server_list). The directory's MIT license covers its own code/docs, not necessarily submitted segment records. Verify the chosen provider's current API/data use terms before collecting for supervised training or distributing derived datasets.
+- Original [hanydd/BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) states that its associated server has stopped. Do not treat the old bulk database link as a current training feed.
+- [YouTube SponsorBlock database/API license](https://github.com/ajayyy/SponsorBlock/wiki/Database-and-API-License) specifies CC BY-NC-SA 4.0 unless separately authorized. This is a potentially useful research source, but matching captions must be lawfully available, the population differs, and any resulting distribution must follow the applicable terms.
+- For the first Bilibili corpus, use current-user authorized caption exports and permitted label sources, or creator-provided captions and independently annotated segments. No authentication workarounds, bulk anonymous scraping, private cookies, or media/audio capture.
+
+A second anonymous probe used four test records from the direct prior dataset, all marked `bili_cc/ai-zh` at collection time: two clean and two sponsor-labeled videos. In all four, the exact original CID still matched the present video; the standard player endpoint returned HTTP 200/code 0, `need_login_subtitle:true` and zero subtitle tracks. Combined with the five initial convenience examples, eight of nine requests explicitly required login for subtitles; the remaining response also had no tracks. These are observed access outcomes, not an estimate of Bilibili-wide availability. No real paired Bilibili corpus is yet available to this project. The existing model was trained on original synthetic prompts only. The following entry points are ready for authorized paired data.
+
+## Format and execution
+
+Keep the input JSONL and trained candidate out of Git under `data/` and `artifacts/`; both are ignored. One record per (BVID,CID), with exact start/end in seconds:
+
+```json
+{"bvid":"example-video","cid":"1","duration":60,"provenance":{"source":"creator-approved captions + manually annotated video","permission":"record actual permission/license here"},"reviewed_full_video":true,"cues":[{"start":10,"end":13,"text":"示例字幕"}],"labels":[{"start":0,"end":25,"label":"organic"},{"start":25,"end":40,"label":"sponsor"},{"start":40,"end":60,"label":"organic"}]}
+```
+
+```sh
+python -m pip install -r ml/requirements.txt
+python ml/build_dataset.py data/videos.jsonl data/windows.jsonl
+python ml/train_corpus.py data/windows.jsonl artifacts/candidate
+node scripts/evaluate_corpus.mjs data/videos.jsonl data/windows.jsonl artifacts/candidate/linear.bin val 0.9
+# Once threshold is frozen on validation:
+node scripts/evaluate_corpus.mjs data/videos.jsonl data/windows.jsonl artifacts/candidate/linear.bin test 0.9
+```
+
+The builder uses the browser's 10 s / 2.5 s windows, requires 80% agreement with a labeled interval and excludes mixed-label windows. An unannotated interval is unknown, not an organic negative. Use explicitly reviewed negatives, particularly normal product reviews, news, recommendations, coupons and discussions of sponsorship. BVID-grouped 70/15/15 train/val/test allocation is deterministic across CIDs; inspect class and video counts before running. Train on at most 20,000 windows for the initial CPU pilot and use video-balanced sample weights to avoid one long part dominating. Candidate outputs never replace the current bundled model automatically.
+
+The corpus evaluator uses the actual JS features, same trained logits and browser temporal detector; matches segments of the same class one-to-one at IoU ≥0.5; reports false-skip duration, wrong-category duration, boundary error, precision and recall. Use only fully reviewed video parts for the final segment scores. Window accuracy is secondary. Do not tune on the test split. Aim for ≥95% segment-level precision at the selected threshold, measure recall and false-skip duration; keep mark-only when uncertain.
+
+## Learned-model comparison
+
+1. Current character hash classifier and rules: minimal-runtime baselines on the identical split.
+2. [hfl/minirbt-h256](https://huggingface.co/hfl/minirbt-h256), Apache-2.0 Chinese pretraining, and [hfl/rbt3](https://huggingface.co/hfl/rbt3), Apache-2.0 three-layer Chinese RoBERTa: promising small encoder candidates for three-way fine-tuning. Compare actual tokenizer+model bytes, INT8/FP32 CPU-browser latency, and the same segment metrics; use an embedding/linear-head pilot before expensive full tuning. Obtain a pinned model artifact and verify source/weight format before training.
+3. [AxcLogo Chinese Text Genre Classifier](https://huggingface.co/AxcLogo/chinese-roberta-text-genre-classifier-onnx) is an Apache-2.0 10.2 MiB MiniRBT INT8 Chinese ad/genre classifier. Possible binary-ad reference baseline; its published seven genres do not distinguish creator selfpromo vs sponsor, and its data are web posts/comments rather than subtitle segments. Do not report its model-card score as Bilibili performance.
+
+Only export a candidate as the default public model after the matched real-data evaluation and licence/distribution review. Preserve the old weights via Git; do not stack multiple model-version files in the repo.
+
+## Direct prior work: BSB Subtitle Sponsor Detector
+
+The most relevant direct baseline is [wrinkle1146/BSB-Subtitle-Sponsor-Detector](https://github.com/wrinkle1146/BSB-Subtitle-Sponsor-Detector), with [published ONNX model](https://huggingface.co/wrinkle1146/BSB-Subtitle-Sponsor-Detector), [label dataset](https://huggingface.co/datasets/wrinkle1146/BSB-Subtitle-Sponsor-Detector), and [extension fork](https://github.com/wrinkle1146/BilibiliSponsorBlock). It already implements Chinese video subtitle sponsor classification and browser-native model integration. Use this as the strong reference case; the present project explores far smaller CPU-first inference and an explicit separate selfpromo class.
+
+| Reported configuration | Prior author's result |
+|---|---:|
+| Model | mmBERT-small, 0.14B token classifier, sponsor vs non_sponsor |
+| Cue F1 (threshold .90) | 0.9432; P 0.9765, R 0.9122 |
+| Segment F1 IoU ≥ .50 / .75 | 0.9267 / 0.8872 |
+| Boundary MAE | 1.905 s |
+| Clean-video false positives | 4 / 314 |
+| Browser WebGPU q4f16 (RTX 4070 Ti; 1024 tokens) | 102.6 MB; p50 / p95 24.5 / 27.9 ms |
+| Browser WASM INT8, 4 threads | 171.2 MB; p50 / p95 894.5 / 952.8 ms |
+
+These are the author's own metrics on their published 1,363-video held-out set and separate 50-video Chromium acceptance subset. The current project's synthetic browser workload is neither the same task nor the same dataset/hardware and does not establish comparative accuracy.
+
+The upstream token classifier stitches 1024-token windows with a 128-token overlap and cue probability aggregation; their threshold, merging and short-fragment filtering form a materially valuable segmentation baseline. The actual [extension fork cfd32478](https://github.com/wrinkle1146/BilibiliSponsorBlock/tree/cfd3247812c0bef31bef5984b18bf3a0fee33d2d/src/ai) exposes capability-dependent WebGPU/WASM, model loading, and a Manifest V3 offscreen worker (device.ts, modelStore.ts, offscreen/inference.worker.ts, postprocess.ts, subtitleFetcher.ts); the [training source 59544dc4](https://github.com/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/59544dc444da9455c133e1234d9e7918fdc2540c) publishes the training/evaluation/export and browser harnesses. Their prior test comparison indicates the effect of ASR quality and temporal merge tuning on segmentation; measure those independently from model size. Do not copy a broad architecture when a lightweight CPU option achieves the desired accuracy.
+
+Dataset revision [3fef23114ffb402027ee8318eef116e248bbe23f](https://huggingface.co/datasets/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/3fef23114ffb402027ee8318eef116e248bbe23f): train / validation / test 26,911 / 1,363 / 1,363 videos. The 3,022,189-byte public compressed test label file was actually streamed and inspected without saving: subtitle-source positives 798, clean 218; Whisper-source positives 251, clean 96. It contains only timestamps/labels and no transcript text. Do not claim the full corpus is paired. Model card declares MIT weights; the constituent annotations are CC BY-NC-SA 4.0; transcripts are not licensed/distributed by the dataset. Treat code, model, and labels as distinct assets subject to their respective terms.
+
+The new local joiner consumes downloaded permitted labels and creator-authorized local caption exports keyed by BVID/CID. It requires a matching language, cue count/timing, and video duration; rejects stale/mismatched tracks; preserves the author's original uploader/video split; excludes ASR records. Use `--allow-clean-negatives` only for weakly supervised labeled-clean records. The prior data does not define selfpromo as its own class and does not automatically prove unmarked intervals organic. Independently review any test set, and create separate genuine selfpromo annotations to evaluate the expanded task.
+
+```sh
+python ml/import_bsb_labels.py data/test.jsonl.gz data/authorized_captions.jsonl data/joined_test.jsonl
+```
+
+Caption input records: `bvid`, `cid`, `duration`, `sub_lan`, `cues:[{start,end,text}]`, and `provenance:{source,permission}`. Do not publish the joined data. For a future fair comparison, repeat on the same verified title/uploader-separated test split and time alignment, evaluate binary sponsor detection against the existing 140M model, then evaluate the separate three-way task using additional human-reviewed labels.
+
+For matched sponsor-only evaluation, set the local environment variable `SPONSOR_ONLY=1` while running `scripts/evaluate_corpus.mjs`. Supply `PRIOR_PREDICTIONS=artifacts/prior-spans.jsonl` to score the prior model's local output alongside the learned and rule baselines, with records `{bvid,cid,segments:[{start,end,label}]}` for the same reviewed parts. Missing prior predictions stop the comparison (they never silently change the test set). Keep prior artifacts outside Git and do not download its 100–171 MB variants until enough authorized matching captions are available.
+
+## Completed implementation check
+
+A private disposable, original synthetic fixture of six distinct videos (two BVIDs per train/validation/test split, 108 eligible windows) exercised the corpus builder, local candidate training/export and the full-video evaluator. Three focused dataset tests verify unknown gaps, caption timing alignment, split preservation, and recorded provenance; the browser-core/model suite separately passes 11 tests, including WASM/JS/Python parity. This demonstrates the pipeline, not learned accuracy on Bilibili. Real training is waiting for authorized paired caption text and manually reviewed sponsor/selfpromo/organic labels.
