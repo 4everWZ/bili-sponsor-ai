@@ -26,9 +26,12 @@ def join(label,caption,*,allow_clean_negatives=False,max_drift_seconds=.5):
     labels=[{'start':float(p['start']),'end':min(float(p['end']),float(caption['duration'])),'label':'sponsor'} for p in label['positives'] if p.get('category')=='sponsor']
     if allow_clean_negatives and not labels and str(label.get('label_tier')).startswith('clean_'):
         labels=[{'start':0.,'end':min(float(caption['duration']),float(label['duration'])),'label':'organic'}]
+    # Preserve explicit authorization and uploader identity for the strict encoder intake.
+    # General caption permission does not imply permission to train on text or labels.
+    declared={k:provenance[k] for k in ('kind','usage','caption_training_permission','annotation_training_permission') if k in provenance}
     return {'bvid':str(caption['bvid']),'cid':str(caption['cid']),'duration':float(caption['duration']),'cues':raw,'labels':labels,'split':label['split'],
-            'reviewed_full_video':False,'label_tier':label.get('label_tier'),'cue_drift_max_seconds':drift,
-            'provenance':{'source':provenance['source']+' | BSB labels '+SOURCE,'permission':provenance['permission']+' | label annotations CC BY-NC-SA 4.0, noncommercial research only',
+            'group_key':caption.get('group_key'),'reviewed_full_video':False,'label_tier':label.get('label_tier'),'cue_drift_max_seconds':drift,
+            'provenance':{**declared,'source':provenance['source']+' | BSB labels '+SOURCE,'permission':provenance['permission']+' | label annotations CC BY-NC-SA 4.0, noncommercial research only',
                           'label_license':'CC-BY-NC-SA-4.0','label_attribution':'SponsorBlock & BilibiliSponsorBlock via wrinkle1146/BSB-Subtitle-Sponsor-Detector'}}
 
 def main():

@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run setup
       - run: npm test
-      - run: PYTHONPATH=ml python -m unittest ml/test_corpus.py
+      - run: PYTHONPATH=ml python -m unittest ml/test_corpus.py ml/test_encoder_corpus.py
       - run: npm run build:extension
       - name: Install temporary test Chromium
         run: |

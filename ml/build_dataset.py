@@ -37,9 +37,13 @@ def checked(record):
     labels=sorted(labels,key=lambda x:x['start'])
     for left,right in zip(labels,labels[1:]):
         if left['end']>right['start']:raise ValueError(f'{bvid}: overlapping reference intervals; resolve label conflicts before training')
-    return sorted(cues,key=lambda x:x['start']),labels
+    return sorted(cues,key=lambda x:(x['start'],x['end'])),labels
 
-def windows(record,*,window_seconds=10.,stride_seconds=2.5,purity=.8,seed='bili-sponsor-v1'):
+def clipped(text,units):
+    # JS slice limits are UTF-16 code units; replace a cut surrogate at the boundary.
+    return text.encode('utf-16-le')[:2*units].decode('utf-16-le',errors='replace')
+
+def windows(record,*,window_seconds=10.,stride_seconds=2.5,purity=.8,seed='bili-sponsor-v1',include_unknown=False,strict_cues=False):
     cues,labels=checked(record)
     duration=record['duration'];i=0;j=0;start=0.
     split=record.get('split') or partition(record.get('group_key',record['bvid']),seed)
@@ -49,20 +53,26 @@ def windows(record,*,window_seconds=10.,stride_seconds=2.5,purity=.8,seed='bili-
         # Use the same time windows as the browser. Exclude ambiguous and unlabeled windows.
         while i<len(cues) and cues[i]['end']<=start:i+=1
         while j<len(labels) and labels[j]['end']<=start:j+=1
-        texts=[];k=i
+        texts=[];used=[];k=i
         while k<len(cues) and cues[k]['start']<end:
-            if cues[k]['end']>start:texts.append(cues[k]['text'][:500])
+            if cues[k]['end']>start:
+                texts.append(clipped(cues[k]['text'].strip(),500));used.append(cues[k])
             k+=1
-        text=' '.join(texts)[:1000]
+        text=clipped(' '.join(texts),1000)
         if text:
             durations=Counter()
             l=j
             while l<len(labels) and labels[l]['start']<end:
                 v=labels[l];durations[v['label']]+=overlap(start,end,v['start'],v['end']);l+=1
+            label=None
             if durations:
-                label,covered=durations.most_common(1)[0]
-                if covered/(end-start)>=purity and sum(v for k,v in durations.items() if k!=label)==0:
-                    yield {'bvid':record['bvid'],'cid':str(record['cid']),'start':start,'end':end,'text':text,'label':label,'split':split,'source':record['provenance']['source']}
+                proposed,covered=durations.most_common(1)[0]
+                if covered/(end-start)>=purity and sum(v for k,v in durations.items() if k!=proposed)==0:
+                    label=proposed
+                    if strict_cues and any(sum(overlap(c['start'],c['end'],v['start'],v['end']) for v in labels if v['label']==label)<c['end']-c['start']-1e-9 for c in used):
+                        label=None
+            if label is not None or include_unknown:
+                yield {'bvid':record['bvid'],'cid':str(record['cid']),'start':start,'end':end,'text':text,'label':label,'split':split,'source':record['provenance']['source']}
         start+=stride_seconds
 
 def main():

@@ -16,13 +16,14 @@ def train(path,dest):
         for line in source:
             if line.strip():rows.append(json.loads(line))
             if len(rows)>20000:raise ValueError('CPU pilot capped at 20,000 windows; use a stratified video-level subset or an explicit larger training plan')
-    group_split={}
+    group_split={};uploader_split={}
     sets={s:[] for s in ('train','val','test')}
     for row in rows:
         split=row['split'];key=row['bvid']
         if row['label'] not in LABELS or split not in sets:raise ValueError('invalid label or split')
         if not row.get('source'):raise ValueError('missing source')
         if group_split.setdefault(key,split)!=split:raise ValueError('BVID cross-split leakage')
+        if row.get('group_key') and uploader_split.setdefault(row['group_key'],split)!=split:raise ValueError('uploader cross-split leakage')
         sets[split].append(row)
     for split,v in sets.items():
         if len({r['bvid'] for r in v})<2 or set(r['label'] for r in v)!=set(LABELS):
@@ -30,8 +31,9 @@ def train(path,dest):
     def xy(rows):return np.stack([featurize(r['text']) for r in rows]),np.array([LABELS.index(r['label']) for r in rows])
     x,y=xy(sets['train'])
     # Avoid giving one long video disproportionate sample weight.
-    group_counts=Counter(r['bvid'] for r in sets['train'])
-    weights=np.array([1/group_counts[r['bvid']] for r in sets['train']])*compute_sample_weight('balanced',y)
+    group=lambda r:r.get('group_key') or r['bvid']
+    group_counts=Counter(group(r) for r in sets['train'])
+    weights=np.array([1/group_counts[group(r)] for r in sets['train']])*compute_sample_weight('balanced',y)
     weights*=len(weights)/weights.sum()
     m=LogisticRegression(C=20,max_iter=300,random_state=1).fit(x,y,sample_weight=weights)
     w=np.ascontiguousarray(m.coef_.T,dtype='float32');b=m.intercept_.astype('float32')
