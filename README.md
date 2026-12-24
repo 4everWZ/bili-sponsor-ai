@@ -19,7 +19,7 @@ Hosted demo: when GitHub Pages is enabled for this repository, the included Page
 
 ## Load the browser extension
 
-Download the latest successful **Browser extension package** artifact from [GitHub Actions](https://github.com/4everWZ/bili-sponsor-ai/actions/workflows/extension.yml) (stable artifact name `bili-sponsor-ai-extension`; downloaded ZIP has `manifest.json` at its root). Alternatively:
+Every main-branch push runs the unit/model tests, corpus tests, actual Chrome extension fixture and package validation before uploading the **Browser extension package** artifact. Download the latest successful run from [GitHub Actions](https://github.com/4everWZ/bili-sponsor-ai/actions/workflows/extension.yml). The stable artifact downloads as `bili-sponsor-ai-extension.zip` (manifest at archive root; seven-day retention). The [first verified downloadable build](https://github.com/4everWZ/bili-sponsor-ai/actions/runs/51628178534/artifacts/17784294550) was 48,255 bytes. Alternatively:
 
 ```sh
 npm run build:extension
@@ -27,7 +27,7 @@ npm run build:extension
 
 In Chrome / Edge open `chrome://extensions` / `edge://extensions`, enable Developer mode and **Load unpacked** the extracted artifact directory or `dist/extension`. On a normally accessible Bilibili ordinary-video page, wait for playback, select the extension icon and **分析当前 B 站视频**. It reads only the currently authorized subtitle track and displays a small AI marker panel by that player. Nothing is sought, voted on or submitted. Missing subtitles/login gates show their actual status. Closing the popup cancels ongoing analysis; the completed marker panel can be closed independently and is removed on navigation.
 
-The extension packages only the ~24 KiB direct-JS learned model; no ORT runtime, embedded remote code, audio decoding, persistent content script or broad site permission. It is independent of separately installed BiliFlashDrop. The automated Chromium fixture tests the actual installed test copy's worker and scripting APIs, using mocked Bilibili metadata and subtitles rather than live video data. A normal live-page verification still needs an authorized accessible subtitle track.
+The extension packages only the ~24 KiB direct-JS learned model; no ORT runtime, embedded remote code, audio decoding, persistent content script or broad site permission. It is independent of separately installed BiliFlashDrop. The [automated Chrome 151 fixture](https://github.com/4everWZ/bili-sponsor-ai/actions/runs/51628178534) passed actual extension installation, signed metadata retrieval, subtitle-only worker inference, three rendered candidates, cache reuse, inaccessible-track handling, 412 termination, part-change cleanup and zero seeks. It uses synthetic Bilibili-shaped responses and a disposable installed test copy, with temporary test-only host permission in lieu of a human toolbar gesture. A normal live-page verification still needs an authorized accessible subtitle track.
 
 ## Architecture
 
@@ -52,6 +52,7 @@ VideoContext + current authorized subtitle tracks / local subtitle JSON
 - [Anonymous metadata P0](docs/anonymous-p0.json): five convenience public examples. Standard WBI player requests returned HTTP 200 / code 0; four reported that subtitle login was required and no tracks; one had no tracks and no login flag. Four additional samples from the direct prior label dataset had current matching CIDs and all explicitly required login with zero anonymous subtitle tracks. These access checks are not an estimate of subtitle prevalence.
 - [Synthetic check](docs/synthetic-eval.json): 420 training examples across 42 hand-authored template families; 12 independent hand-authored checks, 11 classification matches. No real video transcripts or real-video precision claim.
 - [Measured browser performance](docs/browser-benchmark.md): one actual cloud Chrome run; 10 min / 240 windows. Direct JS (same learned model) completes in 772.4 ms, ONNX/WASM in 6393.1 ms including startup; regex baseline 37.8 ms. Zero observed page main-thread tasks ≥50 ms during comparison.
+- [Extension performance](docs/browser-benchmark.md#installed-extension-fixture): actual Chrome 151, 240 cues/windows; learned JS worker 77.3 ms total, 25.1 ms inference, p50/p95 0.10/0.20 ms. The verified ZIP omits the WASM runtime. This is controlled-fixture runtime, not live-video accuracy.
 - [Browser benchmark method](scripts/benchmark_browser.py): three fresh browser contexts, identical 10-minute/240-cue synthetic workload, per-window timing, cold initialization, worker round-trip, actual rendered controls, long tasks and cache/cancel checks. The browser page provides the same interactive performance table.
 - [Integration boundary](docs/upstream-integration.md): current upstream code routes and actual status.
 

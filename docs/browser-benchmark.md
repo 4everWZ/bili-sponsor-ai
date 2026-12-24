@@ -13,3 +13,22 @@ Initialization includes model/resource fetching and runtime setup, not pure comp
 The ONNX model and direct-JS model encode the same coefficients and match the Python training output within 1e-5 in the separate model test. The first browser run makes direct JS the appropriate MVP default for a small linear model: considerably less startup overhead and no 14.2 MiB WASM runtime dependency, with no changed learned predictions. Keep ONNX available for later neural model candidates and matched benchmarks.
 
 Repeat using the interactive page or `npm run benchmark`, which exercises three fresh browser contexts and records raw timings and browser metadata. Measure real-video precision, recall, false-skip duration and playback impact separately once authorized subtitles are available.
+
+
+## Installed extension fixture
+
+On 24 December 2026, the [actual GitHub Actions Chrome 151.0.7922.34 run](https://github.com/4everWZ/bili-sponsor-ai/actions/runs/51628178534) installed the MV3 companion via Puppeteer's official browser-level extension API in a fresh profile. The Web API and CDN responses were intercepted with the same original synthetic 10-minute transcript (240 cues/windows). The extension retained real Chrome scripting, a real local Worker, actual IndexedDB cache and Shadow DOM marker rendering. The temporary fixture manifest allows direct scripted analysis of the test page; the production manifest remains activeTab + scripting.
+
+| Metric | Direct JS learned baseline |
+|---|---:|
+| Worker startup/model load | 2.6 ms |
+| First-window warmup | 1.9 ms |
+| Window p50 / p95 | 0.10 / 0.20 ms |
+| Inference total | 25.1 ms |
+| Worker/controller total | 77.3 ms |
+| Model / WASM runtime bytes | 24,588 / 0 |
+| Packaged downloadable extension | 48,255 bytes |
+
+One analysis produced the three expected fixture segments (102.5–130 s sponsor, 302.5–325 s selfpromo, 480–510 s sponsor). Repeated analysis reused the authorized-track result cache without another CDN fetch; login-required and HTTP 412 checks stopped without accessing the unavailable subtitle; changing the part on the foreground player removed old markers. All steps preserved the video's playback position. These are one-run controlled browser measurements on different hardware and resource-loading conditions from the Pages table above. They measure neither access to live captions nor accuracy on real video.
+
+Run `npm ci && npm run build:extension` and set `CHROME_BIN` to Chrome for Testing 151 before `node scripts/test_extension_browser.mjs`; the GitHub workflow installs the matching browser and runs the fixture in a temporary profile. CI validates the ZIP root manifest and uploads the extension directory as the ZIP contents (no nested ZIP). A [successful artifact download](https://github.com/4everWZ/bili-sponsor-ai/actions/runs/51628178534/artifacts/17784294550) was verified.
