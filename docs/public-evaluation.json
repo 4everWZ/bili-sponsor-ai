@@ -81,5 +81,153 @@
       "full-cached-subtitles-plus-targeted-sampled-video-frames": 2,
       "full-cached-subtitles-with-selected-video-frames": 1
     }
+  },
+  "developmentDiagnostic": {
+    "source": "https://github.com/wzy403/BiliSmartSkip/tree/2d9bc2d0aab40b140617f98a53c8b195c49bd843/eval/benchmarks/content-438-v1",
+    "sourceUse": "Public evaluation archive; evaluation only, no training or source redistribution",
+    "revision": "2d9bc2d0aab40b140617f98a53c8b195c49bd843",
+    "manifestDigest": "9293860c178d883a8a809e21829a24c366b013cd89a4a88b01ca1dd1a27b074a",
+    "model": "demo-v1",
+    "modelSha256": "4a0ead699c10b59d2315e13421f79a418ccf0964ac2b8fc4705c2a24bb245285",
+    "split": "preselected 30-video extra300 development diagnostic",
+    "diagnosticSelectionSeed": "bili-sponsor-ai-development-diagnostic:2026-12-24",
+    "diagnosticPolicy": "Raw window interval >=80% high-confidence skip/keep; unchanged production thresholds; observations only",
+    "diagnostics": {
+      "learned": {
+        "reviewedKeepWindow": {
+          "windows": 6654,
+          "adDominant": 46,
+          "sustainDominant": 2,
+          "startDominant": 0,
+          "adScoreSum": 787.2238695156145,
+          "maxAdScore": 0.7061746365672223
+        },
+        "mixedOrUnknownWindow": {
+          "windows": 2717,
+          "adDominant": 37,
+          "sustainDominant": 6,
+          "startDominant": 0,
+          "adScoreSum": 359.60317817992876,
+          "maxAdScore": 0.7183391634415353
+        },
+        "cueCounts": {
+          "totalCues": 12588,
+          "cuesTouchedByStartWindow": 0,
+          "cuesWithTwoSustainWindows": 6,
+          "cuesPassingStartAndSupport": 0
+        },
+        "reviewedSkipWindow": {
+          "windows": 730,
+          "adDominant": 13,
+          "sustainDominant": 3,
+          "startDominant": 0,
+          "adScoreSum": 99.15882320648518,
+          "maxAdScore": 0.8064960084994317
+        }
+      },
+      "rules": {
+        "reviewedKeepWindow": {
+          "windows": 6654,
+          "adDominant": 0,
+          "sustainDominant": 0,
+          "startDominant": 0,
+          "adScoreSum": 332.7000000000017,
+          "maxAdScore": 0.05
+        },
+        "mixedOrUnknownWindow": {
+          "windows": 2717,
+          "adDominant": 5,
+          "sustainDominant": 5,
+          "startDominant": 5,
+          "adScoreSum": 140.45000000000047,
+          "maxAdScore": 0.97
+        },
+        "cueCounts": {
+          "totalCues": 12588,
+          "cuesTouchedByStartWindow": 40,
+          "cuesWithTwoSustainWindows": 23,
+          "cuesPassingStartAndSupport": 10
+        },
+        "reviewedSkipWindow": {
+          "windows": 730,
+          "adDominant": 14,
+          "sustainDominant": 14,
+          "startDominant": 14,
+          "adScoreSum": 49.37999999999998,
+          "maxAdScore": 0.97
+        }
+      }
+    },
+    "videos": 30,
+    "uniqueCreators": 28,
+    "videosWithReviewedSkip": 27,
+    "humanReviewedVideos": 0,
+    "videosWithDeclaredSampledFrameReview": 1,
+    "reviewModalities": {
+      "full-cached-subtitles": 29,
+      "full-cached-subtitles-plus-targeted-sampled-video-frames": 1
+    },
+    "uncertainSegments": 0,
+    "totalDuration": 25719,
+    "totalCues": 12588,
+    "totalWindows": 10101,
+    "thresholds": {
+      "start": 0.9,
+      "sustain": 0.6,
+      "confirmation": 2,
+      "minSeconds": 3,
+      "maxGap": 1
+    },
+    "reference": "High-confidence skip/keep decisions from subtitle reviews, unknown subtitle gaps not counted as negative; candidate classes combined",
+    "totals": {
+      "learned": {
+        "predicted": 0,
+        "referenceSkipSegments": 32,
+        "matchedEndpoint5s": 0,
+        "matchedIoU05": 0,
+        "wrongKeepMarkings": 0,
+        "partialOrBoundary": 0,
+        "unknownMarkings": 0,
+        "predictedSeconds": 0,
+        "reviewedSkipSpeechSeconds": 1995.5510000000004,
+        "reviewedKeepSpeechSeconds": 17568.816,
+        "coveredSkipSpeechSeconds": 0,
+        "coveredKeepSpeechSeconds": 0,
+        "unknownPredictionSeconds": 0,
+        "boundaryAbsErrorSum": 0,
+        "videosWithMarkings": 0,
+        "videosWithNoReviewedSkipAndMarks": 0,
+        "endpointAgreementRecall": 0,
+        "iou05AgreementRecall": 0,
+        "endpointAgreementPerMark": null,
+        "iou05AgreementPerMark": null,
+        "reviewedSkipSpeechCoverage": 0,
+        "meanBoundaryAbsErrorSeconds": null
+      },
+      "rules": {
+        "predicted": 3,
+        "referenceSkipSegments": 32,
+        "matchedEndpoint5s": 1,
+        "matchedIoU05": 1,
+        "wrongKeepMarkings": 0,
+        "partialOrBoundary": 2,
+        "unknownMarkings": 0,
+        "predictedSeconds": 32.38999999999996,
+        "reviewedSkipSpeechSeconds": 1995.5510000000004,
+        "reviewedKeepSpeechSeconds": 17568.816,
+        "coveredSkipSpeechSeconds": 32.38999999999996,
+        "coveredKeepSpeechSeconds": 0,
+        "unknownPredictionSeconds": 0,
+        "boundaryAbsErrorSum": 2.0935000000000628,
+        "videosWithMarkings": 2,
+        "videosWithNoReviewedSkipAndMarks": 0,
+        "endpointAgreementRecall": 0.03125,
+        "iou05AgreementRecall": 0.03125,
+        "endpointAgreementPerMark": 0.3333333333333333,
+        "iou05AgreementPerMark": 0.3333333333333333,
+        "reviewedSkipSpeechCoverage": 0.016231106095509436,
+        "meanBoundaryAbsErrorSeconds": 2.0935000000000628
+      }
+    }
   }
 }

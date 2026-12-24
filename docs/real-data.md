@@ -89,6 +89,24 @@ Run `node scripts/evaluate_public_benchmark.mjs data/bilismartskip-eval` with th
 
 Both failed to detect real held-out sponsorship references at defaults. Precision is undefined (no candidates). The absence of false positives is not a useful accuracy claim. This is agreement with independently frozen review records, not human-verified population accuracy. Do not adjust the model or thresholds against this held-out split. Diagnose the cause on a fixed development sample under evaluation-only permission, then select methods using separately authorized training text and real annotations.
 
+### Development diagnostics (disjoint, frozen model)
+
+A fixed SHA-256 ranking using seed `bili-sponsor-ai-development-diagnostic:2026-12-24` selected 30 extra300 development videos before inference, excluding the validation cohort according to the upstream split. Run `node scripts/evaluate_public_benchmark.mjs data/bilismartskip-eval development-diagnostic`. These 28 uploaders, 25,719 seconds, 12,588 cues and 10,101 windows contained 32 reviewed skip segments (27 positive videos). A diagnostic skip or keep window must overlap the corresponding high-confidence interval for ≥80% of its temporal length; other windows remain mixed/unknown.
+
+| Diagnostic | Learned | Regex |
+|---|---:|---:|
+| Reviewed skip windows | 730 | 730 |
+| Ad-dominant score on those windows | 13 | 14 |
+| Ad-dominant ≥0.60 | 3 | 14 |
+| Ad-dominant ≥0.90 | 0 | 14 |
+| Highest skip-window ad score | 0.8065 | 0.97 |
+| Cues passing both start and overlapping support | 0 | 10 |
+| Candidate segments | 0 | 3 |
+| IoU ≥0.5 or both endpoints ±5 s (each criterion) | 0 / 32 | 1 / 32 |
+| Reviewed skip speech covered | 0% | 1.62% |
+
+The synthetic model's real-text emissions rarely recognize a reference sponsor window, even before temporal confirmation. Its highest ad score on 6,654 reviewed keep windows was 0.7062; lowering the start threshold alone would risk organic marks without fixing the sparse useful evidence. Keyword rules also miss most sponsor context. The next model experiment therefore requires real authorized Chinese caption text and better sequence/context supervision, followed by temporal calibration/decoding on an independent development corpus. No training or threshold adaptation was carried out on this evaluation-only archive, and the 25 validation records were not reused for this diagnostic.
+
 ## Cross-domain resources and actual corpus collection
 
 - [Xenova/sponsorblock-768](https://huggingface.co/datasets/Xenova/sponsorblock-768) has labelled English caption windows; its dataset page does not specify a license and the [project](https://github.com/xenova/sponsorblock-ml) uses CC BY-NC-SA SponsorBlock labels. [ScriptSmith/sponsorblock-youtube-metadata-2024](https://huggingface.co/datasets/ScriptSmith/sponsorblock-youtube-metadata-2024) lists 62,819 videos with caption data but the compilation's CC BY 4.0 does not grant creators' underlying transcript rights. Neither supplies Chinese Bilibili annotations.

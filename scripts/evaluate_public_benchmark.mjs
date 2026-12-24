@@ -21,13 +21,18 @@ const read=async(name,digest)=>{
 };
 assert.equal(execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),revision,'unexpected benchmark revision');
 const manifest=await read(manifestName,manifestDigest);
-const data=manifest.records.filter(x=>x.split==='validation');
-assert.equal(data.length,25);
-const authors=new Set(data.map(r=>r.author)),developmentAuthors=new Set(manifest.records.filter(x=>x.split==='development').map(r=>r.author));
-assert.ok([...authors].every(a=>!developmentAuthors.has(a)),'creator split leakage');
+const mode=process.argv[3]??'validation';
+assert.ok(['validation','development-diagnostic'].includes(mode),'choose validation or development-diagnostic');
+const diagnostic=mode==='development-diagnostic',seed='bili-sponsor-ai-development-diagnostic:2026-12-24';
+const development=manifest.records.filter(x=>x.split==='development'),validation=manifest.records.filter(x=>x.split==='validation');
+const rank=item=>hash(Buffer.from(seed+'\0'+item.bvid));
+const data=diagnostic?development.filter(x=>x.cohort==='extra300').sort((a,b)=>rank(a).localeCompare(rank(b))).slice(0,30):validation;
+assert.equal(data.length,diagnostic?30:25);
+const authors=new Set(data.map(r=>r.author)),otherAuthors=new Set((diagnostic?validation:development).map(r=>r.author));
+assert.ok([...authors].every(a=>!otherAuthors.has(a)),'creator split leakage');
 const human=await read('eval/labels/human/review-2026-10-04-v3.json',manifest.inputs[2].humanSourceSha256);
 const corrections=await read('eval/benchmarks/content-438-v1/user-decision-overrides.json',manifest.inputs[2].correctionsSha256);
-assert.ok(!data.some(r=>corrections.decisions.some(x=>x.bvid===r.bvid)),'validation corrections require explicit application');
+assert.ok(!data.some(r=>corrections.decisions.some(x=>x.bvid===r.bvid)),'source corrections require explicit application');
 const raw=await readFile(new URL('../public/model/linear.bin',import.meta.url));
 assert.equal(raw.length,4*(DIM*3+3));
 const model={weights:Float32Array.from({length:DIM*3},(_,i)=>raw.readFloatLE(i*4)),bias:Float32Array.from({length:3},(_,i)=>raw.readFloatLE((DIM*3+i)*4))};
@@ -91,6 +96,43 @@ function score(pred,truth,keep,cues){
     boundaryAbsErrorSum:half.reduce((s,{i,j})=>s+boundary(pred[i],truth[j])/2,0),
     videosWithMarkings:pred.length?1:0,videosWithNoReviewedSkipAndMarks:truth.length===0&&pred.length?1:0};
 }
+// Development diagnostics discriminate emission failure from temporal gates.
+// Never use these measurements for fitting or threshold adjustment on the holdout.
+function emissionDiagnostics(cues,windows,probabilities,truth,keep){
+  const counts={},support=cues.map(()=>({p:[0,0],n:0,support:[0,0],high:false}));
+  for(const [i,w] of windows.entries()){
+    const p=probabilities[i],k=p[0]>p[1]?0:1,q=p[k],dominant=q>p[2]&&q>p[1-k];
+    const duration=w.end-w.start,category=covered([w],truth)>=.8*duration?'reviewedSkipWindow':covered([w],keep)>=.8*duration?'reviewedKeepWindow':'mixedOrUnknownWindow';
+    const c=counts[category]??={windows:0,adDominant:0,sustainDominant:0,startDominant:0,adScoreSum:0,maxAdScore:0};
+    c.windows++;c.adScoreSum+=q;c.maxAdScore=Math.max(c.maxAdScore,q);
+    c.adDominant+=dominant?1:0;c.sustainDominant+=dominant&&q>=.6?1:0;c.startDominant+=dominant&&q>=.9?1:0;
+    for(const ci of w.indices){
+      const e=support[ci];e.n++;
+      for(let label=0;label<2;label++){
+        e.p[label]+=p[label];
+        if(p[label]>=.6&&p[label]>p[2]&&p[label]>p[1-label])e.support[label]++;
+      }
+      e.high||=dominant&&q>=.9;
+    }
+  }
+  const cueCounts={totalCues:cues.length,cuesTouchedByStartWindow:0,cuesWithTwoSustainWindows:0,cuesPassingStartAndSupport:0};
+  for(const e of support){
+    const p=e.p.map(v=>e.n?v/e.n:0),best=p[0]>p[1]?0:p[1]>p[0]?1:-1;
+    cueCounts.cuesTouchedByStartWindow+=e.high?1:0;
+    if(best>=0&&e.support[best]>=2&&p[best]>=.6){
+      cueCounts.cuesWithTwoSustainWindows++;
+      if(p[best]>=.9)cueCounts.cuesPassingStartAndSupport++;
+    }
+  }
+  return {...counts,cueCounts};
+}
+function addDiagnostics(target,d){
+  for(const [group,values] of Object.entries(d)){
+    const totals=target[group]??={};
+    for(const [key,value] of Object.entries(values))totals[key]=key==='maxAdScore'?Math.max(totals[key]??0,value):(totals[key]??0)+value;
+  }
+}
+const diagnostics={learned:{},rules:{}};
 const totals={learned:{},rules:{}};
 let totalCues=0,totalWindows=0,totalDuration=0,positive=0,uncertain=0,sampledFrameReview=0,humanCount=0;
 const reviewModalities={};
@@ -119,6 +161,7 @@ for(const item of data){
   for(const [name,prediction] of Object.entries({learned,rules})){
     // The archived reference indicates skip/keep, not paid versus self-promotion.
     // Count both candidate classes as a positive, with the frozen default thresholds.
+    if(diagnostic)addDiagnostics(diagnostics[name],emissionDiagnostics(cues,windows,prediction,truth,keep));
     const s=score(detectSegments(cues,windows,prediction),truth,keep,cues);
     for(const [k,v] of Object.entries(s))totals[name][k]=(totals[name][k]??0)+v;
   }
@@ -133,7 +176,7 @@ for(const v of Object.values(totals)){
 }
 console.log(JSON.stringify({source:'https://github.com/wzy403/BiliSmartSkip/tree/2d9bc2d0aab40b140617f98a53c8b195c49bd843/eval/benchmarks/content-438-v1',
   sourceUse:'Public evaluation archive; evaluation only, no training or source redistribution',revision,manifestDigest,model:'demo-v1',modelSha256:hash(raw),
-  split:'frozen uploader-disjoint validation',videos:data.length,uniqueCreators:authors.size,videosWithReviewedSkip:positive,
+  split:diagnostic?'preselected 30-video extra300 development diagnostic':'frozen uploader-disjoint validation',...(diagnostic?{diagnosticSelectionSeed:seed,diagnosticPolicy:'Raw window interval >=80% high-confidence skip/keep; unchanged production thresholds; observations only',diagnostics}:{}),videos:data.length,uniqueCreators:authors.size,videosWithReviewedSkip:positive,
   humanReviewedVideos:humanCount,videosWithDeclaredSampledFrameReview:sampledFrameReview,reviewModalities,uncertainSegments:uncertain,totalDuration,totalCues,totalWindows,
   thresholds:{start:.9,sustain:.6,confirmation:2,minSeconds:3,maxGap:1},
   reference:'High-confidence skip/keep decisions from subtitle reviews, unknown subtitle gaps not counted as negative; candidate classes combined',totals},null,2));
