@@ -31,7 +31,7 @@ jobs:
           # Chromium 134 uses the established unbranded side-loading CLI.
           # New Chrome 151 blocks CLI installation in this runner and its CDP
           # page session also disallows the extension-install command.
-          python -m pip install playwright==1.51.1
+          python -m pip install playwright==1.51.0
           python -m playwright install --with-deps --no-shell chromium
       - name: Real Chromium extension fixture
         run: EXTENSION_TEST_HEADED=1 xvfb-run -a python scripts/test_extension_browser.py
