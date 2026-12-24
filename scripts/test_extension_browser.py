@@ -4,7 +4,7 @@ No request reaches live Bilibili: its player, metadata and subtitle HTTPS URLs a
 to original fixtures by Playwright. A disposable copy gives the test harness Bilibili host
 access in lieu of a human toolbar click. The production manifest uses activeTab only.
 """
-import json, os, shutil, tempfile
+import base64,hashlib,json,os,shutil,subprocess,tempfile
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright, expect
@@ -39,17 +39,19 @@ def main():
         # inaccessible toolbar user gesture in a headless run. It is never packaged/released.
         m=json.loads((extension/'manifest.json').read_text())
         m['host_permissions'].append('https://www.bilibili.com/*')
-        m['background']={'service_worker':'test-discovery.js'}
-        (extension/'test-discovery.js').write_text('chrome.runtime.onInstalled.addListener(()=>{});',encoding='utf-8')
+        # A fresh public test key gives a deterministic extension ID independent of
+        # service-worker startup (the production extension intentionally has none).
+        private=subprocess.check_output(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048'],stderr=subprocess.DEVNULL)
+        public=subprocess.check_output(['openssl','pkey','-pubout','-outform','DER'],input=private,stderr=subprocess.DEVNULL)
+        del private
+        m['key']=base64.b64encode(public).decode('ascii')
+        extension_id=''.join(chr(ord('a')+int(d,16)) for d in hashlib.sha256(public).hexdigest()[:32])
         (extension/'manifest.json').write_text(json.dumps(m),encoding='utf-8')
         with sync_playwright() as p:
-            opts={'channel':'chromium','headless':True,'args':[f'--disable-extensions-except={extension}',f'--load-extension={extension}']}
+            opts={'channel':'chromium','headless':os.environ.get('EXTENSION_TEST_HEADED')!='1','ignore_default_args':['--disable-extensions'],'args':[f'--disable-extensions-except={extension}',f'--load-extension={extension}']}
             if os.environ.get('CHROME_BIN'):opts.update(executable_path=os.environ['CHROME_BIN'])
             ctx=p.chromium.launch_persistent_context(str(tmp/'profile'),**opts)
             try:
-                sw=next((worker for worker in ctx.service_workers if worker.url.endswith('/test-discovery.js')),None)
-                if sw is None:sw=ctx.wait_for_event('serviceworker',predicate=lambda worker:worker.url.endswith('/test-discovery.js'),timeout=30000)
-                extension_id=sw.url.split('/')[2]
                 def page_route(route):
                     # Fail closed when test navigates elsewhere on Bilibili.
                     if route.request.url.startswith(URL):route.fulfill(status=200,content_type='text/html',body=HTML)
@@ -72,12 +74,22 @@ def main():
                     state['cdn']+=1
                     assert route.request.url==CDN
                     route.fulfill(status=200,content_type='application/json',body=json.dumps({'body':fixture['body']},ensure_ascii=False),headers={'access-control-allow-origin':'*'})
+                # Fail closed for unexpected HTTPS requests: later precise routes override this.
+                ctx.route('https://**/*',lambda r:r.abort())
                 ctx.route('https://www.bilibili.com/**',page_route)
                 ctx.route('https://api.bilibili.com/**',api_route)
                 ctx.route('https://aisubtitle.hdslb.com/**',cdn_route)
                 page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(URL,wait_until='load')
-                pop=ctx.new_page();pop.on('pageerror',lambda e:errors.append(str(e)));pop.goto(f'chrome-extension://{extension_id}/extension/popup.html')
-                expect(pop.locator('#analyze')).to_have_text('分析当前 B 站视频')
+                pop=ctx.new_page();pop.on('pageerror',lambda e:errors.append(str(e)))
+                try:
+                    pop.goto(f'chrome-extension://{extension_id}/extension/popup.html',timeout=15000)
+                    expect(pop.locator('#analyze')).to_have_text('分析当前 B 站视频',timeout=10000)
+                    assert pop.evaluate('chrome.runtime.id')==extension_id
+                except Exception:
+                    # Print only the isolated test browser's extension loading UI for diagnosis.
+                    diag=ctx.new_page();diag.goto('chrome://extensions/',timeout=10000)
+                    print('Test extension discovery:',diag.locator('extensions-item').evaluate_all('(items)=>items.map(i=>({id:i.id,name:i.data?.name,state:i.data?.state}))'),flush=True)
+                    raise
                 # Run the popup's same exported composition path through real Chrome scripting APIs.
                 run="""async (url)=>{const tabs=await chrome.tabs.query({url:url+'*'}); if(tabs.length!==1)throw Error('fixture tab ambiguous');
                   const m=await import(chrome.runtime.getURL('extension/analyze.mjs'));return await m.createExtensionAnalyzer().analyze(tabs[0].id);}"""

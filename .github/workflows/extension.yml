@@ -29,9 +29,9 @@ jobs:
       - name: Install temporary test Chromium
         run: |
           python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps --no-shell chromium
       - name: Real Chromium extension fixture
-        run: python scripts/test_extension_browser.py
+        run: EXTENSION_TEST_HEADED=1 xvfb-run -a python scripts/test_extension_browser.py
       - name: Validate extension archive
         run: |
           python - <<'PY'
