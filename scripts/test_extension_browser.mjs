@@ -93,8 +93,13 @@ try {
   state.mode='login';const login=await run();assert.equal(login.status,'login-required');assert.equal(state.cdn,1);await panelStatus('login-required');
   state.mode='blocked';const before=[state.nav,state.player,state.cdn];const blocked=await run();
   assert.equal(blocked.status,'access-unavailable');assert.deepEqual([state.nav,state.player,state.cdn],[before[0]+1,before[1],before[2]]);await panelStatus('access-unavailable');
+  // The user changes parts on the visible player, not the background tab
+  // left behind by opening the popup as a fixture tab. Use timer polling;
+  // the default rAF-based polling can stall on a background page.
+  await page.bringToFront();
   await page.evaluate(()=>history.replaceState({},'',location.pathname+'?p=2'));
-  await page.waitForFunction(()=>!document.querySelector('#bili-sponsor-ai-marker-panel'),{timeout:5000});
+  assert.equal(await page.evaluate(()=>new URL(location.href).searchParams.get('p')),'2');
+  await page.waitForFunction(()=>!document.querySelector('#bili-sponsor-ai-marker-panel'),{timeout:8000,polling:100});
   assert.equal(await page.evaluate(()=>window.__seekWrites),0);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({browserVersion:await browser.version(),fixtureOnly:true,extensionLoaded:true,segments:result.segments,workerMetrics:result.metrics,checks:['signed page metadata','actual worker predictions','shadow DOM markers','no seek','authorized track result cache','login gate','412 stops','part change clears panel']},null,2));
