@@ -134,6 +134,18 @@ function addDiagnostics(target,d){
 }
 const diagnostics={learned:{},rules:{}};
 const totals={learned:{},rules:{}};
+const priorFile=process.env.PRIOR_PREDICTIONS;
+const prior=new Map();
+if(priorFile){
+  assert.ok(diagnostic,'external prior is only evaluated on development in this run');
+  for(const record of (await readFile(priorFile,'utf8')).split(/\r?\n/).filter(Boolean).map(JSON.parse)){
+    const key=JSON.stringify([record.bvid,String(record.cid)]);
+    assert.ok(!prior.has(key)&&Array.isArray(record.segments),'invalid external prediction row');
+    prior.set(key,record.segments);
+  }
+  assert.equal(prior.size,data.length);
+  totals.mmbertPrior={};
+}
 let totalCues=0,totalWindows=0,totalDuration=0,positive=0,uncertain=0,sampledFrameReview=0,humanCount=0;
 const reviewModalities={};
 for(const item of data){
@@ -158,11 +170,20 @@ for(const item of data){
   sampledFrameReview+=wrapper.modality.includes('frames')?1:0;
   humanCount+=human.records.some(h=>h.bvid===item.bvid&&String(h.cid)===String(item.cid))?1:0;
   const learned=windows.map(w=>predictJS(features(w.text),model)),rules=windows.map(w=>ruleBaseline(w.text));
+  const predictions=[];
   for(const [name,prediction] of Object.entries({learned,rules})){
     // The archived reference indicates skip/keep, not paid versus self-promotion.
     // Count both candidate classes as a positive, with the frozen default thresholds.
     if(diagnostic)addDiagnostics(diagnostics[name],emissionDiagnostics(cues,windows,prediction,truth,keep));
-    const s=score(detectSegments(cues,windows,prediction),truth,keep,cues);
+    predictions.push([name,detectSegments(cues,windows,prediction)]);
+  }
+  if(priorFile){
+    const segments=prior.get(JSON.stringify([item.bvid,String(item.cid)]));
+    assert.ok(segments&&segments.every(x=>Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.start>=0&&x.end>x.start&&x.end<=item.duration&&x.label==='sponsor'),'missing or invalid external predictions');
+    predictions.push(['mmbertPrior',segments]);
+  }
+  for(const [name,segments] of predictions){
+    const s=score(segments,truth,keep,cues);
     for(const [k,v] of Object.entries(s))totals[name][k]=(totals[name][k]??0)+v;
   }
 }

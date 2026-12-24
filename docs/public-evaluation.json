@@ -229,5 +229,63 @@
         "meanBoundaryAbsErrorSeconds": 2.0935000000000628
       }
     }
+  },
+  "developmentPrior": {
+    "source": "https://huggingface.co/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/18597e002f6ff5044cd7a03badc36d1db215e258",
+    "sourceUse": "Public frozen ONNX weights, local noncommercial evaluation only; no weight redistribution or training",
+    "runtime": {
+      "modelRevision": "18597e002f6ff5044cd7a03badc36d1db215e258",
+      "benchmarkRevision": "2d9bc2d0aab40b140617f98a53c8b195c49bd843",
+      "split": "development diagnostic only",
+      "engine": "ONNX Runtime CPU INT8",
+      "runtimeVersion": "1.32.0",
+      "threads": 4,
+      "videos": 30,
+      "windows": 132,
+      "modelBytes": 171170315,
+      "tokenizerBytes": 34363188,
+      "allResourcesBytes": 205536667,
+      "loadMs": 2098.580631999539,
+      "firstWindowMs": 738.3860259997164,
+      "p50WindowMs": 657.0685454998966,
+      "p95WindowMs": 876.4758247997634,
+      "modelInferenceMs": 82269.18123999622,
+      "totalMs": 82822.79649599968,
+      "tokenizerVersion": "0.22.1"
+    },
+    "sameDevelopmentSeed": "bili-sponsor-ai-development-diagnostic:2026-12-24",
+    "postprocess": {
+      "windowTokens": 1024,
+      "overlapTokens": 128,
+      "cueThreshold": 0.9,
+      "mergeGapSeconds": 6,
+      "minDurationSeconds": 5,
+      "stitchPolicy": "bidirectional_max_margin"
+    },
+    "totals": {
+      "predicted": 25,
+      "referenceSkipSegments": 32,
+      "matchedEndpoint5s": 14,
+      "matchedIoU05": 24,
+      "wrongKeepMarkings": 1,
+      "partialOrBoundary": 10,
+      "unknownMarkings": 0,
+      "predictedSeconds": 1584.287,
+      "reviewedSkipSpeechSeconds": 1995.5510000000004,
+      "reviewedKeepSpeechSeconds": 17568.816,
+      "coveredSkipSpeechSeconds": 1502.348,
+      "coveredKeepSpeechSeconds": 73.231,
+      "unknownPredictionSeconds": 8.708000000000027,
+      "boundaryAbsErrorSum": 86.40800000000004,
+      "videosWithMarkings": 24,
+      "videosWithNoReviewedSkipAndMarks": 0,
+      "endpointAgreementRecall": 0.4375,
+      "iou05AgreementRecall": 0.75,
+      "endpointAgreementPerMark": 0.56,
+      "iou05AgreementPerMark": 0.96,
+      "reviewedSkipSpeechCoverage": 0.7528487119597543,
+      "meanBoundaryAbsErrorSeconds": 3.600333333333335
+    },
+    "limitation": "Same development sample as diagnostic. Prior training sources may overlap the public benchmark; not an independent model test or human ground truth."
   }
 }

@@ -107,6 +107,30 @@ A fixed SHA-256 ranking using seed `bili-sponsor-ai-development-diagnostic:2026-
 
 The synthetic model's real-text emissions rarely recognize a reference sponsor window, even before temporal confirmation. Its highest ad score on 6,654 reviewed keep windows was 0.7062; lowering the start threshold alone would risk organic marks without fixing the sparse useful evidence. Keyword rules also miss most sponsor context. The next model experiment therefore requires real authorized Chinese caption text and better sequence/context supervision, followed by temporal calibration/decoding on an independent development corpus. No training or threshold adaptation was carried out on this evaluation-only archive, and the 25 validation records were not reused for this diagnostic.
 
+### Frozen direct-prior development comparison
+
+We ran the [public mmBERT-small INT8 weights revision 18597e0](https://huggingface.co/wrinkle1146/BSB-Subtitle-Sponsor-Detector/tree/18597e002f6ff5044cd7a03badc36d1db215e258) locally on these same 30 development videos, preserving its published 1024-token windows, 128-token overlap, farthest-edge token stitching, cue-mean threshold 0.90, maximum merge gap 6 seconds, and minimum segment length 5 seconds. The model card declares MIT weights but separately identifies the non-commercial/share-alike community training-label source. This is a local non-commercial frozen evaluation; neither model nor captions are bundled or redistributed.
+
+| Model | Candidates | IoU ≥0.5 matches / 32 | Both endpoints ±5 s matches / 32 | Reviewed sponsor speech covered | Reviewed keep speech marked |
+|---|---:|---:|---:|---:|---:|
+| Synthetic 24 KiB linear | 0 | 0 | 0 | 0% | 0 s |
+| Independent regex | 3 | 1 | 1 | 1.62% | 0 s |
+| Public Chinese mmBERT-small INT8 | 25 | 24 | 14 | 75.28% | 73.231 s |
+
+The prior matched 24/25 candidates at IoU ≥0.5 (96% annotation agreement per marking), and covered 24/32 reference segments (75%). Both endpoints matched for 14 candidates, with one unmatched wrong-keep marking and ten partial/boundary mismatches; mean endpoint absolute error on IoU-matched pairs was 3.60 seconds. It marked no videos with no reviewed skip segment in this 30-video sample. There were no human reference-set overlaps in these materials. The source training labels may overlap this benchmark, so these are development agreement measurements and not independent model generalization or claims of human-labelled precision. The 25-video validation split remained untouched.
+
+Actual native CPU ONNX Runtime 1.32.0, four threads, 132 token windows: model/tokenizer initialization 2.10 s, first window 738.4 ms, p50 657.1 ms, p95 876.5 ms, model execution 82.27 s, development-run inference/postprocess total 82.82 s. Model and external data are 171.17 MB; tokenizer 34.36 MB; all six local files total 205.54 MB. This real prior's sponsor signal motivates an approximately 10–20 MB Chinese encoder, but illustrates why the 140M implementation is not the default extension runtime. These timings are native CPU, not browser WASM.
+
+Reproduce the external comparator using the pinned files listed in `scripts/run_mmbert_prior.py` under ignored `data/mmbert-prior/`; download only tokenizer/config/postprocess/int8 ONNX files from the stated model revision. The runner validates pinned sizes and available official SHA-256 digests. With the preselected public development archive already checked out:
+
+```sh
+python -m pip install onnxruntime==1.32.0 tokenizers==0.22.1 numpy
+python scripts/run_mmbert_prior.py data/bilismartskip-eval data/mmbert-prior data/mmbert-prior-predictions.jsonl
+PRIOR_PREDICTIONS=data/mmbert-prior-predictions.jsonl node scripts/evaluate_public_benchmark.mjs data/bilismartskip-eval development-diagnostic
+```
+
+The predictions file remains private/ignored; the [aggregate](public-evaluation.json) includes only counts, duration, runtime, and source provenance. The external predictor cannot be passed into the held-out mode.
+
 ## Cross-domain resources and actual corpus collection
 
 - [Xenova/sponsorblock-768](https://huggingface.co/datasets/Xenova/sponsorblock-768) has labelled English caption windows; its dataset page does not specify a license and the [project](https://github.com/xenova/sponsorblock-ml) uses CC BY-NC-SA SponsorBlock labels. [ScriptSmith/sponsorblock-youtube-metadata-2024](https://huggingface.co/datasets/ScriptSmith/sponsorblock-youtube-metadata-2024) lists 62,819 videos with caption data but the compilation's CC BY 4.0 does not grant creators' underlying transcript rights. Neither supplies Chinese Bilibili annotations.
