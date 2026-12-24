@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build-test-package:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,13 +28,11 @@ jobs:
       - run: npm run build:extension
       - name: Install temporary test Chromium
         run: |
-          # Chromium 134 uses the established unbranded side-loading CLI.
-          # New Chrome 151 blocks CLI installation in this runner and its CDP
-          # page session also disallows the extension-install command.
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.62.0
           python -m playwright install --with-deps --no-shell chromium
+          echo "CHROME_BIN=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_ENV"
       - name: Real Chromium extension fixture
-        run: EXTENSION_TEST_HEADED=1 xvfb-run -a python scripts/test_extension_browser.py
+        run: EXTENSION_TEST_HEADED=1 xvfb-run -a node scripts/test_extension_browser.mjs
       - name: Validate extension archive
         run: |
           python - <<'PY'
