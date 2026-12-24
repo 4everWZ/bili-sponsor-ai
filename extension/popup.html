@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Bili Sponsor AI</title><link rel="stylesheet" href="./popup.css"></head>
+<body><main><h1>Bili Sponsor AI</h1><p class="sub">本地字幕识别 · 实验版</p><button id="analyze">分析当前 B 站视频</button><button id="cancel" disabled>取消分析</button>
+<p id="status" role="status">手动开启。仅在当前普通视频页生成候选标记。</p><dl id="metrics" hidden><dt>模型</dt><dd>24 KiB · JS worker</dd><dt>分析时长</dt><dd id="elapsed"></dd><dt>候选</dt><dd id="count"></dd></dl>
+<p class="notice">仅使用已有中文字幕；没有可用轨道时不启动 ASR。不会自动跳过、上传字幕或向社区提交候选。首次访问需网站原本允许的正常登录状态。</p><p class="note">实验模型需真实视频评估，候选请人工核对。</p></main><script type="module" src="./popup.mjs"></script></body></html>

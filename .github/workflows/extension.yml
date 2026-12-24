@@ -1,0 +1,62 @@
+name: Browser extension package
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: extension-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - run: PYTHONPATH=ml python -m unittest ml/test_corpus.py
+      - run: npm run build:extension
+      - name: Install temporary test Chromium
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Real Chromium extension fixture
+        run: python scripts/test_extension_browser.py
+      - name: Validate extension archive
+        run: |
+          python - <<'PY'
+          import json,shutil,zipfile
+          from pathlib import Path
+          root=Path('dist/extension')
+          path=Path(shutil.make_archive('dist/bili-sponsor-ai-extension','zip',root_dir=root))
+          with zipfile.ZipFile(path) as z:
+              files=set(z.namelist())
+              assert 'manifest.json' in files
+              assert 'public/model/linear.bin' in files
+              assert 'extension/test-discovery.js' not in files
+              assert not any('node_modules' in f or 'onnx' in f or 'vendor/' in f for f in files)
+              m=json.loads(z.read('manifest.json'))
+              assert m['manifest_version']==3 and m['permissions']==['activeTab','scripting']
+          print(path.name, path.stat().st_size, 'bytes; manifest at archive root')
+          PY
+      # The standard GitHub artifact download is already a ZIP; upload the directory
+      # contents so the downloaded stable ZIP contains manifest.json at its root,
+      # rather than nesting a second ZIP.
+      - name: Package downloadable extension
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bili-sponsor-ai-extension
+          path: dist/extension/
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Bili Sponsor AI — Local Markers",
+  "version": "0.1.0",
+  "description": "Opt-in local subtitle sponsor candidates on the current Bilibili video. No auto-skip or uploads.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "https://aisubtitle.hdslb.com/*",
+    "https://i0.hdslb.com/*",
+    "https://i1.hdslb.com/*",
+    "https://i2.hdslb.com/*",
+    "https://s1.hdslb.com/*"
+  ],
+  "action": {
+    "default_title": "Bili Sponsor AI · 本地标记",
+    "default_popup": "extension/popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self';"
+  }
+}

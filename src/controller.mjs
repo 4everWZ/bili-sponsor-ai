@@ -3,11 +3,17 @@ import {detectSegments,DETECTOR_VERSION} from './segments.mjs';
 export class DetectionController{
   constructor(workerFactory,cache=null){this.workerFactory=workerFactory;this.cache=cache;this.generation=0;this.worker=null;this.cancelPending=null;}
   cancel(){this.generation++;this.cancelPending?.();this.cancelPending=null;this.worker?.terminate();this.worker=null;}
+  key(video,track,engine,options={}){return cacheKey({bvid:String(video.bvid),cid:String(video.cid),track,version:DETECTOR_VERSION+':'+engine+':'+video.duration+':'+JSON.stringify(options.thresholds??{})});}
+  async cached(video,track,engine='onnx',options={}){
+    if(!this.cache||options.benchmark)return null;
+    const result=await this.cache.read(this.key(video,track,engine,options)).catch(()=>null);
+    return result?{...result,status:'cached'}:null;
+  }
   async detect(video,cues,track,engine='onnx',options={}){
     this.cancel();const generation=this.generation;
-    const key=cacheKey({bvid:String(video.bvid),cid:String(video.cid),track,version:DETECTOR_VERSION+':'+engine+':'+video.duration+':'+JSON.stringify(options.thresholds??{})});
+    const key=this.key(video,track,engine,options);
     if(this.cache&&!options.benchmark){
-      const cached=await this.cache.read(key).catch(()=>null);
+      const cached=await this.cached(video,track,engine,options);
       if(generation!==this.generation) return {status:'cancelled',segments:[]};
       if(cached) return {...cached,status:'cached'};
     }
