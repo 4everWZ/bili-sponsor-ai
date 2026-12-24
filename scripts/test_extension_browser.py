@@ -4,7 +4,7 @@ No request reaches live Bilibili: its player, metadata and subtitle HTTPS URLs a
 to original fixtures by Playwright. A disposable copy gives the test harness Bilibili host
 access in lieu of a human toolbar click. The production manifest uses activeTab only.
 """
-import json,os,shutil,tempfile
+import base64,hashlib,json,os,shutil,subprocess,tempfile
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright, expect
@@ -39,13 +39,18 @@ def main():
         # inaccessible toolbar user gesture in a headless run. It is never packaged/released.
         m=json.loads((extension/'manifest.json').read_text())
         m['host_permissions'].append('https://www.bilibili.com/*')
+        # A test-only public key identifies the unpacked extension reliably.
+        private=subprocess.check_output(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048'],stderr=subprocess.DEVNULL)
+        public=subprocess.check_output(['openssl','pkey','-pubout','-outform','DER'],input=private,stderr=subprocess.DEVNULL)
+        del private
+        m['key']=base64.b64encode(public).decode('ascii')
+        extension_id=''.join(chr(ord('a')+int(d,16)) for d in hashlib.sha256(public).hexdigest()[:32])
         (extension/'manifest.json').write_text(json.dumps(m),encoding='utf-8')
         with sync_playwright() as p:
-            # Modern Chrome for Testing may suppress --load-extension. Use the
-            # documented CDP installation command over Playwright's private
-            # debugging pipe, only in this disposable test profile.
-            # https://chromedevtools.github.io/devtools-protocol/tot/Extensions/
-            opts={'channel':'chromium','headless':os.environ.get('EXTENSION_TEST_HEADED')!='1','ignore_default_args':['--disable-extensions'],'args':['--enable-unsafe-extension-debugging']}
+            # Pin the CI Chromium distribution to a version with documented
+            # unpacked extension CLI support. This is a disposable browser profile.
+            # https://playwright.dev/python/docs/chrome-extensions
+            opts={'channel':'chromium','headless':os.environ.get('EXTENSION_TEST_HEADED')!='1','ignore_default_args':['--disable-extensions'],'args':[f'--disable-extensions-except={extension}',f'--load-extension={extension}']}
             if os.environ.get('CHROME_BIN'):opts.update(executable_path=os.environ['CHROME_BIN'])
             ctx=p.chromium.launch_persistent_context(str(tmp/'profile'),**opts)
             try:
@@ -77,12 +82,6 @@ def main():
                 ctx.route('https://api.bilibili.com/**',api_route)
                 ctx.route('https://aisubtitle.hdslb.com/**',cdn_route)
                 page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(URL,wait_until='load')
-                cdp=ctx.new_cdp_session(page)
-                extension_id=cdp.send('Extensions.loadUnpacked',{'path':str(extension.resolve())})['id']
-                print('Installed unpacked test extension:',extension_id,flush=True)
-                installed=cdp.send('Extensions.getExtensions')['extensions']
-                assert any(e['id']==extension_id and e['enabled'] for e in installed),installed
-                cdp.detach()
                 pop=ctx.new_page();pop.on('pageerror',lambda e:errors.append(str(e)))
                 pop.goto(f'chrome-extension://{extension_id}/extension/popup.html',timeout=15000)
                 expect(pop.locator('#analyze')).to_have_text('分析当前 B 站视频',timeout=10000)
