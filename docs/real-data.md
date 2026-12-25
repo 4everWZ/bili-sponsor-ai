@@ -115,6 +115,8 @@ The [438-video content benchmark](https://github.com/wzy403/BiliSmartSkip/tree/t
 
 The repository declares GPL-2.0 for software; the cached subtitles are third-party content and no independent caption redistribution/training authorization was found. The public source bundle explicitly permits evaluation. We used only those frozen evaluation records locally and did not commit, publish, train on, or redistribute the archived captions. That evaluation permission does not grant training rights; the larger December training corpus is not available. No upstream code, coefficients or data are distributed in this GPL-3.0 project. For authorized captions, compare our current feature hashing and hysteresis against independent implementations of cue-level scoring with video-relative calibration and two-state boundary decoding. Evaluate temporal IoU, ±5 s endpoint agreement, wrong-keep duration and clean video false-markings, and keep multi-signal fusion outside the required subtitle-only comparison.
 
+A further direct local reference, [Gilbert-Wang-30/bilibili-ad-skipper](https://github.com/Gilbert-Wang-30/bilibili-ad-skipper#learned-models-subtitles-danmaku-heat-v300-2026-10-27), reports uploader-disjoint cross-validation of its v3 scorer, with 40% of reads under 20 s matched at IoU ≥0.4 versus 91% for 40–90 s reads. Its later [v4 neural line scorer](https://github.com/Gilbert-Wang-30/bilibili-ad-skipper#neural-line-model-v400-2026-11-10) runs in plain JS and documents a stricter rerun using teachers excluded from the tested fold. These are the author's results using different labels, signals, thresholds, and IoU criteria, not a matched comparison. Trained line-scoring assets are published, but the real paired corpus and training scripts are private; use the design as related work, not training data.
+
 ### Measured held-out evaluation (December 25)
 
 Run `node scripts/evaluate_public_benchmark.mjs data/bilismartskip-eval` with the pinned `test-branch` revision and the manifest's validation review/source files checked out locally. This script verifies the source revision, frozen record/track files, BVID/CID/duration and creator-group separation. It applies the actual browser features, learned weights, rule baseline and temporal decoder at the unchanged production thresholds. The [aggregate-only result](public-evaluation.json) uses 25 videos from 24 uploaders, 8,192 subtitle cues, 6,481 windows, 16,775 seconds of video, 21 videos containing 26 high-confidence reference skip segments, and four uncertain segments. All references are assistant content reviews; seven records declare some sampled-frame review, zero overlap the human-review set. The task scores both candidate classes against reviewed skip intervals because these references do not independently label sponsor versus self-promotion.
@@ -195,6 +197,30 @@ node scripts/score_expanded_development.mjs data/expanded-development.jsonl data
 ```
 
 The intermediate local captions, record IDs, model parameters and per-video predictions are not redistributed. GPU/provider logs, frozen model settings and aggregate reports are the only outputs included in this repository.
+
+### Strict-window supervision availability (December 25)
+
+The same pinned 413 development videos, 219 uploaders, 149,053 accepted subtitle cues and 415 high-confidence reviewed skip references were used for an aggregate-only mask audit. The source checkout contains only the development record/source paths, the pinned old351 evaluation bundle (the validation cohort is entirely extra300), manifest and correction evidence; the 25 validation records and their subtitle files were not selected. The existing `prepare_public_development.py` verifies the frozen inputs. The audit calls the actual strict 10 s / 2.5 s training window constructor with the reviewed skip union as a binary ad proxy, keeping reviewed keep ranges separate and unknown gaps masked. No training data are written. Same-class overlapping/touching review ranges are unioned for the mask, but each original reference is counted individually.
+
+| Reference duration | References | 0 eligible strict windows | 1 | ≥2 |
+|---|---:|---:|---:|---:|
+| <10 s | 27 | 27 | 0 | 0 |
+| 10–<15 s | 20 | 6 | 11 | 3 |
+| 15–<20 s | 20 | 0 | 0 | 20 |
+| ≥20 s | 348 | 1 | 0 | 347 |
+| All | 415 | 34 | 11 | 370 |
+
+A window qualifies in this table only when contained within that particular reference; clipped end-of-video windows are included under the actual constructor. There are **44/47 references under 15 s with fewer than two eligible windows**, including all 27 references shorter than 10 s with zero. Counting strict windows that overlap a reference but lie in the union of contiguous high-confidence skip intervals changes 44/47 to 43/47. All 370 references with two or more contained windows have at least one cue overlapping two such windows.
+
+Of the 34 zero-window references, 33 have no grid window wholly inside the interval and one has no eligible nonempty caption window. The pure-label grid yields 8,251 contained positions; 8,222 have usable text, and all 8,222 survive the strict crossing-cue mask on this particular set. The mask can exclude crossing cues (covered by fixture tests), but in this audit the short-span loss comes from window duration/grid alignment, rather than that additional criterion. These are diagnostics of available pure supervision, not empirical inference recall or an accuracy ceiling: the decoder can receive confident evidence from mixed windows, and this archive does not distinguish sponsor from selfpromo. The previous frozen mmBERT report stores only aggregate matches (343/415 at IoU ≥0.5); its private per-video predictions were removed after evaluation. Recall by duration is therefore unavailable without another frozen inference pass, which was not performed here.
+
+Reproduce the aggregate with the same frozen prepared development input:
+
+```sh
+python scripts/audit_strict_window_coverage.py data/expanded-development.jsonl
+```
+
+The exact aggregate and method metadata are retained in [public-evaluation.json](public-evaluation.json). On a separately authorized real corpus, compare the current strict-window head with a cue-level target using the same encoder and surrounding context; supervise only fully reviewed cues, mask mixed/unknown labels, retain the same uploader-disjoint splits, and evaluate the same whole-video segment metrics stratified by duration. This isolates a supervision bottleneck without treating the evaluation-only archive as a fitting dataset.
 
 ## Cross-domain resources and actual corpus collection
 

@@ -935,5 +935,193 @@
       }
     },
     "limitation": "All 413 upstream development videos (219 uploaders), with separately preselected one-video-per-uploader subset. No 25 held-out validation sources or labels were used in inference or selection. References are the frozen upstream content reviews, with 14 human-reference-overlap videos and two source corrections; prior training source overlap may exist."
+  },
+  "strictWindowEligibility": {
+    "scope": "Frozen development evaluation only; no fitting or validation record access",
+    "sourceRevision": "2d9bc2d0aab40b140617f98a53c8b195c49bd843",
+    "manifestSha256": "9293860c178d883a8a809e21829a24c366b013cd89a4a88b01ca1dd1a27b074a",
+    "videos": 413,
+    "creators": 219,
+    "cues": 149053,
+    "windowSeconds": 10,
+    "strideSeconds": 2.5,
+    "policy": "Count each high-confidence skip interval separately. Grid includes clipped EOF windows. PureSpeech and strictContained count only windows contained in the interval. StrictTouching additionally counts eligible windows touching adjacent reviewed skip intervals; the masks never turn unknown time into organic. Skip is a binary proxy; no category-level training claims. No frozen per-reference prior scores available.",
+    "durationBinsSeconds": {
+      "all": {
+        "references": 415,
+        "grid": {
+          "0": 33,
+          "1": 11,
+          "2+": 371
+        },
+        "pureSpeech": {
+          "0": 34,
+          "1": 11,
+          "2+": 370
+        },
+        "strictContained": {
+          "0": 34,
+          "1": 11,
+          "2+": 370
+        },
+        "strictTouching": {
+          "0": 34,
+          "1": 10,
+          "2+": 371
+        },
+        "referencesWithTwoStrictContainedOnOneCue": 370,
+        "containedWindowTotals": {
+          "grid": 8251,
+          "pureSpeech": 8222,
+          "strictContained": 8222
+        },
+        "referencesWithCrossingCueWindowLoss": 0,
+        "zeroStrictContainedReasons": {
+          "noGrid": 33,
+          "noSpeech": 1,
+          "crossingCueMask": 0
+        }
+      },
+      "<10": {
+        "references": 27,
+        "grid": {
+          "0": 27,
+          "1": 0,
+          "2+": 0
+        },
+        "pureSpeech": {
+          "0": 27,
+          "1": 0,
+          "2+": 0
+        },
+        "strictContained": {
+          "0": 27,
+          "1": 0,
+          "2+": 0
+        },
+        "strictTouching": {
+          "0": 27,
+          "1": 0,
+          "2+": 0
+        },
+        "referencesWithTwoStrictContainedOnOneCue": 0,
+        "containedWindowTotals": {
+          "grid": 0,
+          "pureSpeech": 0,
+          "strictContained": 0
+        },
+        "referencesWithCrossingCueWindowLoss": 0,
+        "zeroStrictContainedReasons": {
+          "noGrid": 27,
+          "noSpeech": 0,
+          "crossingCueMask": 0
+        }
+      },
+      "10–<15": {
+        "references": 20,
+        "grid": {
+          "0": 6,
+          "1": 11,
+          "2+": 3
+        },
+        "pureSpeech": {
+          "0": 6,
+          "1": 11,
+          "2+": 3
+        },
+        "strictContained": {
+          "0": 6,
+          "1": 11,
+          "2+": 3
+        },
+        "strictTouching": {
+          "0": 6,
+          "1": 10,
+          "2+": 4
+        },
+        "referencesWithTwoStrictContainedOnOneCue": 3,
+        "containedWindowTotals": {
+          "grid": 17,
+          "pureSpeech": 17,
+          "strictContained": 17
+        },
+        "referencesWithCrossingCueWindowLoss": 0,
+        "zeroStrictContainedReasons": {
+          "noGrid": 6,
+          "noSpeech": 0,
+          "crossingCueMask": 0
+        }
+      },
+      "15–<20": {
+        "references": 20,
+        "grid": {
+          "0": 0,
+          "1": 0,
+          "2+": 20
+        },
+        "pureSpeech": {
+          "0": 0,
+          "1": 0,
+          "2+": 20
+        },
+        "strictContained": {
+          "0": 0,
+          "1": 0,
+          "2+": 20
+        },
+        "strictTouching": {
+          "0": 0,
+          "1": 0,
+          "2+": 20
+        },
+        "referencesWithTwoStrictContainedOnOneCue": 20,
+        "containedWindowTotals": {
+          "grid": 56,
+          "pureSpeech": 56,
+          "strictContained": 56
+        },
+        "referencesWithCrossingCueWindowLoss": 0,
+        "zeroStrictContainedReasons": {
+          "noGrid": 0,
+          "noSpeech": 0,
+          "crossingCueMask": 0
+        }
+      },
+      ">=20": {
+        "references": 348,
+        "grid": {
+          "0": 0,
+          "1": 0,
+          "2+": 348
+        },
+        "pureSpeech": {
+          "0": 1,
+          "1": 0,
+          "2+": 347
+        },
+        "strictContained": {
+          "0": 1,
+          "1": 0,
+          "2+": 347
+        },
+        "strictTouching": {
+          "0": 1,
+          "1": 0,
+          "2+": 347
+        },
+        "referencesWithTwoStrictContainedOnOneCue": 347,
+        "containedWindowTotals": {
+          "grid": 8178,
+          "pureSpeech": 8149,
+          "strictContained": 8149
+        },
+        "referencesWithCrossingCueWindowLoss": 0,
+        "zeroStrictContainedReasons": {
+          "noGrid": 0,
+          "noSpeech": 1,
+          "crossingCueMask": 0
+        }
+      }
+    }
   }
 }

@@ -76,5 +76,35 @@ class EncoderCorpusTests(unittest.TestCase):
             self.validate(r)
 
 
+class StrictWindowCoverageAuditTests(unittest.TestCase):
+    def audit(self, skip, cues, duration=40):
+        from scripts.audit_strict_window_coverage import audit_row
+        row = {'bvid':'fixture', 'cid':'1', 'duration':duration,
+               'skip':[dict(start=a,end=b) for a,b in skip],
+               'keep':[], 'subtitles':[{'from':a,'to':b,'content':'original fixture'} for a,b in cues]}
+        return audit_row(row)[0]
+
+    def test_duration_grid_and_eof(self):
+        for span, expected in [((10,18),0),((10,20),1),((10.1,20.1),0)]:
+            r, = self.audit([span],[(12,15)])
+            self.assertEqual(r['strictContained'],expected)
+        r, = self.audit([(15,20)],[(17.5,20)],duration=20)
+        self.assertEqual(r['strictContained'],2)
+
+    def test_crossing_unknown_masks_and_shared_cue(self):
+        r, = self.audit([(10,20)],[(9,11),(12,15)])
+        self.assertEqual((r['pureSpeech'],r['strictContained']),(1,0))
+        r, = self.audit([(10,22.5)],[(10,11),(21,22)])
+        self.assertEqual(r['strictContained'],2)
+        self.assertFalse(r['hasTwoStrictOnOneCue'])
+        r, = self.audit([(10,22.5)],[(14,16)])
+        self.assertTrue(r['hasTwoStrictOnOneCue'])
+
+    def test_adjacent_intervals_report_union_without_inventing_a_gap_label(self):
+        refs = self.audit([(10,17.5),(17.5,25)],[(14,16),(18,20)])
+        self.assertEqual([r['strictContained'] for r in refs],[0,0])
+        self.assertTrue(all(r['strictTouching']>0 for r in refs))
+
+
 if __name__=='__main__':
     unittest.main()
