@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {cp,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {join,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {md5Hex,extractWbiKeyFromUrl,buildWbiSignedQuery} from '../extension/wbi.mjs';
 import {pageSnapshot,pageMetadata} from '../extension/page-bridge.mjs';
 import {createExtensionAnalyzer,chromiumBridge} from '../extension/analyze.mjs';
 import {BilibiliSubtitleProvider} from '../src/provider.mjs';
+import {DetectionController} from '../src/controller.mjs';
+import {DIM,features,predictJS} from '../src/features.mjs';
+import {writeInferenceIdentity} from '../scripts/inference_identity.mjs';
 
 const BVID='BV1Unit2Test';
 const VIDEO={bvid:BVID,cid:'444',part:2,duration:600};
@@ -60,6 +66,59 @@ test('same-video result cache avoids subtitle re-download after authorized track
   const controller={cancel(){},async cached(_v,track,engine){assert.equal(track,'track-1');assert.equal(engine,'js');return {status:'cached',segments:[{start:5,end:10,label:'sponsor',confidence:.97}],metrics:{}};},async detect(){throw new Error('cached job must not run');}};
   const a=createExtensionAnalyzer({bridge,provider,controller});
   assert.equal((await a.analyze(7)).status,'cached');assert.deepEqual(calls,['paint']);
+});
+test('actual analyzer cache follows shipped artifact A → different B → unchanged B',async()=>{
+  const temporary=await mkdtemp(join(tmpdir(),'bili-cache-identity-'));
+  const root=pathToFileURL(temporary+sep);
+  try{
+    await cp(new URL('../src/',import.meta.url),new URL('src/',root),{recursive:true});
+    await cp(new URL('../extension/',import.meta.url),new URL('extension/',root),{recursive:true});
+    await mkdir(new URL('public/model/',root),{recursive:true});
+    const modelPath=new URL('public/model/linear.bin',root);
+    const modelA=await readFile(new URL('../public/model/linear.bin',import.meta.url));
+    await writeFile(modelPath,modelA);
+    const identityA=await writeInferenceIdentity(root,'extension');
+    const fixture=JSON.parse(await readFile(new URL('../public/fixtures/demo.json',import.meta.url),'utf8'));
+    const cacheData=new Map(),cache={read:async key=>cacheData.get(key),write:async(key,value)=>cacheData.set(key,value)};
+    const calls={cdn:0,A:0,B:0};
+    const provider=new BilibiliSubtitleProvider(async()=>{calls.cdn++;return {body:fixture.body};});
+    const bridge={snapshot:async()=>({status:'ready',video:VIDEO,metadata:METADATA}),
+      paint:async(_id,_video,result)=>{assert.ok(result.segments.every(s=>s.action==='mark'&&!s.eligibleForSkip));return {status:'rendered',candidateCount:result.segments.length};}};
+    function analyzer(raw,identity,name){
+      // The same direct-JS feature/classifier functions as the shipped worker;
+      // only its message transport is controlled by the test.
+      const model={weights:Float32Array.from({length:DIM*3},(_,i)=>raw.readFloatLE(i*4)),
+        bias:Float32Array.from({length:3},(_,i)=>raw.readFloatLE((DIM*3+i)*4))};
+      const controller=new DetectionController(()=>({
+        postMessage({engine,texts}){assert.equal(engine,'js');calls[name]++;
+          const probabilities=texts.map(text=>predictJS(features(text),model));
+          queueMicrotask(()=>this.onmessage({data:{probabilities,metrics:{}}}));},
+        terminate(){},
+      }),cache,()=>identity);
+      return createExtensionAnalyzer({bridge,provider,controller});
+    }
+    const first=await analyzer(modelA,identityA,'A').analyze(7);
+    assert.equal(first.status,'ready');assert.equal(first.rendered,3);
+    assert.equal((await analyzer(modelA,identityA,'A').analyze(7)).status,'cached');
+    assert.deepEqual(calls,{cdn:1,A:1,B:0});
+
+    // An all-organic classifier of identical shape, in a disposable artifact only.
+    const modelB=Buffer.alloc(modelA.length);
+    modelB.writeFloatLE(12,(DIM*3+2)*4);
+    await writeFile(modelPath,modelB);
+    const identityB=await writeInferenceIdentity(root,'extension');
+    assert.notEqual(identityB,identityA);
+    assert.equal(await writeInferenceIdentity(root,'extension'),identityB);
+    const replaced=await analyzer(modelB,identityB,'B').analyze(7);
+    assert.equal(replaced.status,'ready');assert.equal(replaced.rendered,0);
+    const warm=await analyzer(modelB,identityB,'B').analyze(7);
+    assert.equal(warm.status,'cached');assert.equal(warm.rendered,0);
+    assert.deepEqual(calls,{cdn:2,A:1,B:1});assert.equal(cacheData.size,2);
+
+    // A missing identity cannot hit an unrelated old result or write an ambiguous key.
+    assert.equal((await analyzer(modelB,null,'B').analyze(7)).status,'ready');
+    assert.deepEqual(calls,{cdn:3,A:1,B:2});assert.equal(cacheData.size,2);
+  }finally{await rm(temporary,{recursive:true,force:true});}
 });
 test('signed player fallback → subtitle-only local JS worker → mark-only paint',async()=>{
   const calls=[];

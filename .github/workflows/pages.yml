@@ -8,6 +8,7 @@ on:
       - 'src/**'
       - 'public/**'
       - 'scripts/vendor.mjs'
+      - 'scripts/inference_identity.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/pages.yml'

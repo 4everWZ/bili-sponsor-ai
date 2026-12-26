@@ -1,19 +1,29 @@
 import {createWindows,cacheKey} from './transcript.mjs';
-import {detectSegments,DETECTOR_VERSION} from './segments.mjs';
+import {detectSegments} from './segments.mjs';
+import {loadInferenceIdentity,validInferenceIdentity} from './inference-identity.mjs';
 export class DetectionController{
-  constructor(workerFactory,cache=null){this.workerFactory=workerFactory;this.cache=cache;this.generation=0;this.worker=null;this.cancelPending=null;}
+  constructor(workerFactory,cache=null,identity=loadInferenceIdentity){this.workerFactory=workerFactory;this.cache=cache;this.identity=identity;this.generation=0;this.worker=null;this.cancelPending=null;}
   cancel(){this.generation++;this.cancelPending?.();this.cancelPending=null;this.worker?.terminate();this.worker=null;}
-  key(video,track,engine,options={}){return cacheKey({bvid:String(video.bvid),cid:String(video.cid),track,version:DETECTOR_VERSION+':'+engine+':'+video.duration+':'+JSON.stringify(options.thresholds??{})});}
+  async key(video,track,engine,options={}){
+    let artifact;
+    try{artifact=await this.identity();}catch{return null;}
+    if(!validInferenceIdentity(artifact))return null;
+    return cacheKey({bvid:String(video.bvid),cid:String(video.cid),track,version:JSON.stringify([artifact,engine,video.duration,options.thresholds??{}])});
+  }
+  async read(key){
+    const result=key&&await this.cache.read(key).catch(()=>null);
+    return result?{...result,status:'cached'}:null;
+  }
   async cached(video,track,engine='onnx',options={}){
     if(!this.cache||options.benchmark)return null;
-    const result=await this.cache.read(this.key(video,track,engine,options)).catch(()=>null);
-    return result?{...result,status:'cached'}:null;
+    return this.read(await this.key(video,track,engine,options));
   }
   async detect(video,cues,track,engine='onnx',options={}){
     this.cancel();const generation=this.generation;
-    const key=this.key(video,track,engine,options);
-    if(this.cache&&!options.benchmark){
-      const cached=await this.cached(video,track,engine,options);
+    const key=this.cache&&!options.benchmark?await this.key(video,track,engine,options):null;
+    if(generation!==this.generation)return {status:'cancelled',segments:[]};
+    if(key){
+      const cached=await this.read(key);
       if(generation!==this.generation) return {status:'cancelled',segments:[]};
       if(cached) return {...cached,status:'cached'};
     }
@@ -30,7 +40,7 @@ export class DetectionController{
       if(!result||generation!==this.generation) return {status:'cancelled',segments:[]};
       const segments=detectSegments(cues,windows,result.probabilities,options.thresholds);
       const output={status:'ready',segments,engine,metrics:{...result.metrics,windowCount:windows.length,totalMs:performance.now()-t}};
-      if(this.cache&&!options.benchmark&&generation===this.generation) await this.cache.write(key,output).catch(()=>{});
+      if(key&&generation===this.generation) await this.cache.write(key,output).catch(()=>{});
       return generation===this.generation?output:{status:'cancelled',segments:[]};
     } finally {worker.terminate();if(this.worker===worker){this.worker=null;this.cancelPending=null;}}
   }

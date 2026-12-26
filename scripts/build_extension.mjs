@@ -1,4 +1,5 @@
 import {mkdir,copyFile,rm} from 'node:fs/promises';
+import {writeInferenceIdentity} from './inference_identity.mjs';
 const root=new URL('../',import.meta.url),dest=new URL('../dist/extension/',import.meta.url);
 await rm(dest,{recursive:true,force:true});
 await mkdir(new URL('extension/',dest),{recursive:true});
@@ -6,8 +7,9 @@ await mkdir(new URL('src/',dest),{recursive:true});
 await mkdir(new URL('public/model/',dest),{recursive:true});
 await copyFile(new URL('extension/manifest.json',root),new URL('manifest.json',dest));
 for(const file of ['popup.html','popup.css','popup.mjs','analyze.mjs','page-bridge.mjs','page-overlay.mjs','wbi.mjs'])await copyFile(new URL('extension/'+file,root),new URL('extension/'+file,dest));
-for(const file of ['provider.mjs','transcript.mjs','segments.mjs','controller.mjs','features.mjs','classifier.worker.mjs','cache.mjs','upstream-adapter.mjs'])await copyFile(new URL('src/'+file,root),new URL('src/'+file,dest));
+for(const file of ['provider.mjs','transcript.mjs','segments.mjs','controller.mjs','features.mjs','classifier.worker.mjs','cache.mjs','upstream-adapter.mjs','inference-identity.mjs'])await copyFile(new URL('src/'+file,root),new URL('src/'+file,dest));
 await copyFile(new URL('public/model/linear.bin',root),new URL('public/model/linear.bin',dest));
 await copyFile(new URL('LICENSE',root),new URL('LICENSE',dest));
 await copyFile(new URL('extension/UPSTREAM.md',root),new URL('UPSTREAM.md',dest));
+await writeInferenceIdentity(dest,'extension');
 console.log('Extension root: dist/extension (manifest.json at root; direct JS worker only)');

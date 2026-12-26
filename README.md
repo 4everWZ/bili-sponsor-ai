@@ -13,7 +13,7 @@ npm test
 npm run serve
 ```
 
-Open **http://127.0.0.1:8769/**. Select the built-in 10-minute original synthetic fixture, click **三种运行时实测** to compare an ONNX/WASM worker, the same learned weights executed directly in a JS worker, and a separate keyword rule baseline. Upload your own Bilibili subtitle JSON (body[].from/to/content) to test privately. Nothing is sent to a remote inference API; local results are cached by video/part/track/model/threshold configuration. The page is mark-only.
+Open **http://127.0.0.1:8769/**. Select the built-in 10-minute original synthetic fixture, click **三种运行时实测** to compare an ONNX/WASM worker, the same learned weights executed directly in a JS worker, and a separate keyword rule baseline. Upload your own Bilibili subtitle JSON (body[].from/to/content) to test privately. Nothing is sent to a remote inference API; local result keys include video/part/track, engine, duration, thresholds and a build-generated inference identity. Setup and extension packaging each generate this identity from their actual local assets and code, including model bytes, character tokenizer, preprocessing and temporal decoder. Run setup again after editing inference inputs; missing identity disables caching, not inference. The page is mark-only.
 
 Hosted demo: when GitHub Pages is enabled for this repository, the included Pages action builds the same static UI with locally bundled WASM assets. Source itself requires no server-side runtime.
 

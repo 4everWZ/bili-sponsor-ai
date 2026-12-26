@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 public/vendor/
+public/model/inference-identity.json
 .DS_Store
 _site/
 data/

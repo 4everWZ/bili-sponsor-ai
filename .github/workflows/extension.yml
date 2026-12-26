@@ -44,6 +44,7 @@ jobs:
               files=set(z.namelist())
               assert 'manifest.json' in files
               assert 'public/model/linear.bin' in files
+              assert 'public/model/inference-identity.json' in files
               assert 'extension/test-discovery.js' not in files
               assert not any('node_modules' in f or 'onnx' in f or 'vendor/' in f for f in files)
               m=json.loads(z.read('manifest.json'))

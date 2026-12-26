@@ -33,6 +33,12 @@ One analysis produced the three expected fixture segments (102.5–130 s sponsor
 
 Run `npm ci && npm run build:extension` and set `CHROME_BIN` to Chrome for Testing 151 before `node scripts/test_extension_browser.mjs`; the GitHub workflow installs the matching browser and runs the fixture in a temporary profile. CI validates the ZIP root manifest and uploads the extension directory as the ZIP contents (no nested ZIP). A [successful artifact download](https://github.com/4everWZ/bili-sponsor-ai/actions/runs/51628178534/artifacts/17784294550) was verified.
 
+### Inference cache provenance
+
+The actual analyzer regression applies the unchanged learned JS coefficients (artifact A) and a disposable, same-shape all-organic model (artifact B) to identical synthetic subtitles. Using the production feature extraction and prediction functions with a controlled worker message transport, the sequence returns 3 marks (ready), 3 (cached), 0 (ready), 0 (cached). There are two subtitle loads and one inference for each artifact. A missing build identity runs inference without reading or writing the result cache.
+
+The packaged extension was then installed in actual Chromium 156 on Windows using the isolated fixture. The unchanged model rendered the same three marks, the stored IndexedDB key contained the identity generated from the installed package's inference inputs, and same-package reuse fetched no additional subtitle. Login gating, 412, part changes and zero seeks were preserved. The full JavaScript test suite passed 24/24, including original ONNX/WASM model parity. No production model was replaced and no live Bilibili page or account was used.
+
 
 ## Native GPU reference model, not browser latency
 

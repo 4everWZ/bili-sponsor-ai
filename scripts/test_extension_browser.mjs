@@ -4,8 +4,10 @@
 import assert from 'node:assert/strict';
 import {cp,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
+import {join,resolve,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import puppeteer from 'puppeteer-core';
+import {inferenceIdentity} from './inference_identity.mjs';
 
 const EXT=resolve('dist/extension');
 const BVID='BV1Unit2Test',CID='444';
@@ -22,6 +24,8 @@ Object.defineProperty(document.querySelector('video'),'currentTime',{get:()=>0,s
 </script>`;
 const fixture=JSON.parse(await readFile('public/fixtures/demo.json','utf8'));
 const production=JSON.parse(await readFile(join(EXT,'manifest.json'),'utf8'));
+const artifact=JSON.parse(await readFile(join(EXT,'public/model/inference-identity.json'),'utf8'));
+assert.equal(artifact.identity,await inferenceIdentity(pathToFileURL(EXT+sep),'extension'));
 assert.deepEqual(production.permissions,['activeTab','scripting']);
 assert.ok(!production.host_permissions.some(host=>host.includes('www.bilibili.com')));
 const state={mode:'ready',nav:0,player:0,cdn:0},errors=[];
@@ -89,6 +93,17 @@ try {
   await panelStatus('ready');
   assert.equal(await page.evaluate(()=>document.querySelector('#bili-sponsor-ai-marker-panel').shadowRoot.querySelectorAll('.segment').length),3);
   assert.equal(await page.evaluate(()=>window.__seekWrites),0);assert.equal(state.cdn,1);
+  const recorded=await pop.evaluate(async video=>{
+    const {loadInferenceIdentity}=await import(chrome.runtime.getURL('src/inference-identity.mjs'));
+    const {DetectionController}=await import(chrome.runtime.getURL('src/controller.mjs'));
+    const {readCache}=await import(chrome.runtime.getURL('src/cache.mjs'));
+    const controller=new DetectionController(()=>{throw Error('inspection must not infer');});
+    const key=await controller.key(video,'fixture-track','js');
+    return {identity:await loadInferenceIdentity(),key,record:key?await readCache(key):null};
+  },{bvid:BVID,cid:CID,duration:600});
+  assert.equal(recorded.identity,artifact.identity,JSON.stringify(recorded));
+  assert.equal(JSON.parse(JSON.parse(recorded.key)[3])[0],artifact.identity);
+  assert.equal(recorded.record.segments.length,3);
   const hit=await run();assert.equal(hit.status,'cached',JSON.stringify(hit));assert.equal(state.cdn,1);await panelStatus('cached');
   state.mode='login';const login=await run();assert.equal(login.status,'login-required');assert.equal(state.cdn,1);await panelStatus('login-required');
   state.mode='blocked';const before=[state.nav,state.player,state.cdn];const blocked=await run();
@@ -102,7 +117,7 @@ try {
   await page.waitForFunction(()=>!document.querySelector('#bili-sponsor-ai-marker-panel'),{timeout:8000,polling:100});
   assert.equal(await page.evaluate(()=>window.__seekWrites),0);
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({browserVersion:await browser.version(),fixtureOnly:true,extensionLoaded:true,segments:result.segments,workerMetrics:result.metrics,checks:['signed page metadata','actual worker predictions','shadow DOM markers','no seek','authorized track result cache','login gate','412 stops','part change clears panel']},null,2));
+  console.log(JSON.stringify({browserVersion:await browser.version(),fixtureOnly:true,extensionLoaded:true,segments:result.segments,workerMetrics:result.metrics,inferenceIdentity:artifact.identity,checks:['signed page metadata','actual worker predictions','shadow DOM markers','no seek','authorized track result cache','packaged inference identity','login gate','412 stops','part change clears panel']},null,2));
 } finally {
   await browser?.close();
   await rm(tmp,{recursive:true,force:true});
